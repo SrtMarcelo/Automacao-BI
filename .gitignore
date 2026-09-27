@@ -19,3 +19,5 @@ senha gmail.txt
 
 # Cache de cobertura de testes
 .coverage
+*.pptx
+relatorio_automatico.xlsx.xls
