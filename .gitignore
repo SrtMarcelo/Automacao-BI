@@ -14,3 +14,8 @@ config.py
 .venv/
 __pycache__/    
 senha gmail.txt
+# Bancos de dados locais
+*.db
+
+# Cache de cobertura de testes
+.coverage
