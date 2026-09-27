@@ -1,6 +1,6 @@
 import os
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException
@@ -20,7 +20,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
 def criar_token(tenant_id: str) -> str:
     """Gera um token JWT assinado, contendo o tenant_id como claim."""
-    expira_em = datetime.now(timezone.utc) + timedelta(
+    expira_em = datetime.now(UTC) + timedelta(
         minutes=ACCESS_TOKEN_EXPIRE_MINUTES
     )
     payload = {"tenant_id": tenant_id, "exp": expira_em}
