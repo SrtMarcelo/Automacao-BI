@@ -20,9 +20,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
 def criar_token(tenant_id: str) -> str:
     """Gera um token JWT assinado, contendo o tenant_id como claim."""
-    expira_em = datetime.now(UTC) + timedelta(
-        minutes=ACCESS_TOKEN_EXPIRE_MINUTES
-    )
+    expira_em = datetime.now(UTC) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     payload = {"tenant_id": tenant_id, "exp": expira_em}
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
