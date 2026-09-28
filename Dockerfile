@@ -1,17 +1,12 @@
-# Usa a imagem oficial e leve do Nginx
-FROM nginx:alpine
+FROM python:3.12-slim
 
-# Remove o arquivo de configuração padrão do Nginx
-RUN rm /etc/nginx/nginx.conf
+WORKDIR /app
 
-# Copia o seu novo arquivo de configuração personalizado para dentro do container
-COPY nginx.conf /etc/nginx/nginx.conf
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Copia o seu arquivo HTML principal (ajuste o nome se o seu arquivo se chamar diferente de index.html)
-COPY index.html /usr/share/nginx/html/index.html
+COPY . .
 
-# Expõe a porta 80 para acesso local
-EXPOSE 80
+EXPOSE 8000
 
-# Inicia o Nginx em primeiro plano
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]

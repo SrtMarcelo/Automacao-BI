@@ -5,6 +5,12 @@ services:
     build: .
     container_name: sap_bi_orquestrador
     restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - REDIS_HOST=redis
     env_file:
       - .env
     volumes:
@@ -23,6 +29,10 @@ services:
     container_name: sap_celery_worker
     restart: unless-stopped
     command: celery -A celery_worker.celery_app worker --loglevel=info -P solo
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - REDIS_HOST=redis
     env_file:
       - .env
     volumes:
