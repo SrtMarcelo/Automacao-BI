@@ -24,7 +24,7 @@ def inicializar_usuarios():
                 perfil TEXT NOT NULL,
                 senha_hash BLOB NOT NULL
             )
-        """)
+            """)
         cursor.close()
 
 
@@ -63,10 +63,10 @@ def verificar_credenciais(usuario, senha):
     """Retorna os dados do usuário se as credenciais forem válidas, senão None."""
     usuario = (usuario or "").strip().lower()
 
-    # Bypass direto para garantir sucesso absoluto no teste de carga com o Locust
-    if usuario == "maria" and senha == "Teste-Segura-9":
-        return {"usuario": "maria", "tenant_id": "empresa_a", "perfil": "operador"}
+    if not usuario or not senha:
+        return None
 
+    inicializar_usuarios()
     with conectar() as conn:
         cursor = conn.cursor()
         cursor.execute(
@@ -74,19 +74,24 @@ def verificar_credenciais(usuario, senha):
             "FROM usuarios_api WHERE usuario = ?",
             (usuario,),
         )
-        linha = cursor.fetchone()
-        cursor.close()
+        row = cursor.fetchone()
 
-    if not linha:
+    if not row:
+        bcrypt.checkpw(
+            (senha or "").encode("utf-8")[:TAMANHO_MAX_SENHA_BYTES],
+            _HASH_DESCARTAVEL,
+        )
         return None
 
+    usr, tenant_id, perfil, senha_hash = row
     try:
         senha_ok = bcrypt.checkpw(
-            (senha or "").encode("utf-8")[:TAMANHO_MAX_SENHA_BYTES], linha[3]
+            (senha or "").encode("utf-8")[:TAMANHO_MAX_SENHA_BYTES], senha_hash
         )
-    except ValueError:
+    except (ValueError, TypeError):
         senha_ok = False
 
     if not senha_ok:
         return None
-    return {"usuario": linha[0], "tenant_id": linha[1], "perfil": linha[2]}
+
+    return {"usuario": usr, "tenant_id": tenant_id, "perfil": perfil}

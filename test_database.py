@@ -1,5 +1,5 @@
+import gc
 import os
-
 import pytest
 
 from database import buscar_pesagens_por_tenant, inicializar_banco, inserir_pesagem
@@ -8,13 +8,19 @@ from database import buscar_pesagens_por_tenant, inicializar_banco, inserir_pesa
 @pytest.fixture(autouse=True)
 def gerenciar_banco_teste():
     db_file = "industrial_saas.db"
-    # Remove o banco antes do teste para garantir ambiente limpo
+    gc.collect()
     if os.path.exists(db_file):
-        os.remove(db_file)
+        try:
+            os.remove(db_file)
+        except PermissionError:
+            pass
     yield
-    # Remove o banco após o teste
+    gc.collect()
     if os.path.exists(db_file):
-        os.remove(db_file)
+        try:
+            os.remove(db_file)
+        except PermissionError:
+            pass
 
 
 def test_inicializar_banco():

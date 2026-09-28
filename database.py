@@ -22,6 +22,15 @@ def inicializar_banco():
                 peso REAL NOT NULL
             )
             """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS usuarios_api (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                usuario TEXT UNIQUE NOT NULL,
+                senha_hash TEXT NOT NULL,
+                tenant_id TEXT NOT NULL,
+                perfil TEXT NOT NULL
+            )
+            """)
         conn.commit()
 
 
