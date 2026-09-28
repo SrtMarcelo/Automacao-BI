@@ -1,12 +1,16 @@
+import os
 import smtplib
 from email.message import EmailMessage
 
 import bcrypt
 import pandas as pd
+from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 
+load_dotenv()
+
 # --- 1. CONFIGURAÇÃO DO BANCO ---
-url_conexao = "mysql+pymysql://root:JGwsTBYFWtLCVfBsOKJmZLzmTNexZjhF@yamanote.proxy.rlwy.net:12296/railway"
+url_conexao = os.getenv("DATABASE_URL", "sqlite:///:memory:")
 engine = create_engine(url_conexao)
 
 
@@ -36,14 +40,18 @@ def cadastrar_usuario(nome, email, senha_pura, db_engine=engine):
 
 def processar_bi_e_enviar_email(db_engine=engine):
     """Gera o Excel e envia o e-mail automático"""
-    df = pd.read_sql("SELECT * FROM usuarios", db_engine)
+    df = pd.read_sql("SELECT nome, email FROM usuarios", db_engine)
     caminho_arquivo = "relatorio_vendas_jotta.xlsx"
     df.to_excel(caminho_arquivo, index=False)
 
+    remetente = os.getenv("EMAIL_USER", "")
+    destinatario = os.getenv("EMAIL_DESTINATARIO", remetente)
+    senha_app = os.getenv("EMAIL_PASSWORD", "")
+
     msg = EmailMessage()
     msg["Subject"] = "📊 Relatório Automático - Jotta Store"
-    msg["From"] = "mekanics153@gmail.com"
-    msg["To"] = "mekanics153@gmail.com"
+    msg["From"] = remetente
+    msg["To"] = destinatario
     msg.set_content(
         f"Relatório gerado com sucesso.\nTotal de usuários na base: {len(df)}"
     )
@@ -57,7 +65,7 @@ def processar_bi_e_enviar_email(db_engine=engine):
         )
 
     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
-        smtp.login("mekanics153@gmail.com", "rfvpmoeolsqelzjo")
+        smtp.login(remetente, senha_app)
         smtp.send_message(msg)
 
     return True
