@@ -68,10 +68,14 @@ def consultar_dados_por_tenant(tenant_id: str):
     """Consulta restrita estritamente ao tenant informado."""
     inicializar_banco()
     with conectar() as conn:
-        return conn.execute(
+        cursor = conn.cursor()
+        cursor.execute(
             "SELECT id, id_balanca, peso FROM pesagens WHERE tenant_id = ?",
             (tenant_id,),
-        ).fetchall()
+        )
+        resultados = cursor.fetchall()
+        cursor.close()
+        return resultados
 
 
 @app.post("/token")

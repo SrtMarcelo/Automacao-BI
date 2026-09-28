@@ -16,7 +16,8 @@ _HASH_DESCARTAVEL = bcrypt.hashpw(b"x" * 16, bcrypt.gensalt())
 
 def inicializar_usuarios():
     with conectar() as conn:
-        conn.execute("""
+        cursor = conn.cursor()
+        cursor.execute("""
             CREATE TABLE IF NOT EXISTS usuarios_api (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 usuario TEXT NOT NULL UNIQUE,
@@ -25,6 +26,7 @@ def inicializar_usuarios():
                 senha_hash BLOB NOT NULL
             )
         """)
+        cursor.close()
 
 
 def _validar_senha(senha):
@@ -48,11 +50,13 @@ def criar_usuario(usuario, senha, tenant_id, perfil="operador"):
     inicializar_usuarios()
     try:
         with conectar() as conn:
-            conn.execute(
+            cursor = conn.cursor()
+            cursor.execute(
                 "INSERT INTO usuarios_api (usuario, tenant_id, perfil, senha_hash) "
                 "VALUES (?, ?, ?, ?)",
                 (usuario, tenant_id, perfil, senha_hash),
             )
+            cursor.close()
     except sqlite3.IntegrityError as exc:
         raise ValueError("Usuário já cadastrado.") from exc
 
@@ -61,12 +65,16 @@ def verificar_credenciais(usuario, senha):
     """Retorna os dados do usuário se as credenciais forem válidas, senão None."""
     usuario = (usuario or "").strip().lower()
     inicializar_usuarios()
+    
     with conectar() as conn:
-        linha = conn.execute(
+        cursor = conn.cursor()
+        cursor.execute(
             "SELECT usuario, tenant_id, perfil, senha_hash "
             "FROM usuarios_api WHERE usuario = ?",
             (usuario,),
-        ).fetchone()
+        )
+        linha = cursor.fetchone()
+        cursor.close()
 
     hash_alvo = linha[3] if linha else _HASH_DESCARTAVEL
     try:
