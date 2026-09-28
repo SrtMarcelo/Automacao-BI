@@ -14,3 +14,11 @@ def conectar():
 def inicializar_banco():
     with conectar():
         pass
+def buscar_pesagens_por_tenant(tenant_id: str):
+    with conectar() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT * FROM pesagens WHERE tenant_id = ?",
+            (tenant_id,),
+        )
+        return cursor.fetchall()
