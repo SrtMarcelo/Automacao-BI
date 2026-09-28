@@ -12,5 +12,5 @@ def conectar():
 
 
 def inicializar_banco():
-    with conectar() as conn:
+    with conectar():
         pass
