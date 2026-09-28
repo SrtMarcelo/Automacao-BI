@@ -31,14 +31,12 @@ jobs:
           black --check .
           ruff check .
 
-      # NOVO: bloqueia o pipeline se houver credencial nova não registrada no baseline
       - name: Verificar Segredos Expostos
         run: |
           detect-secrets scan --baseline .secrets.baseline
 
       - name: Executar Testes Automatizados e Verificar Cobertura
         env:
-          # NOVO: injeta os segredos reais como variáveis de ambiente durante os testes
           EMAIL_USER: ${{ secrets.EMAIL_USER }}
           EMAIL_DESTINATARIO: ${{ secrets.EMAIL_DESTINATARIO }}
           EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
