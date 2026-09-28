@@ -12,13 +12,35 @@ def conectar():
 
 
 def inicializar_banco():
-    with conectar():
-        pass
+    with conectar() as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS pesagens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tenant_id TEXT NOT NULL,
+                id_balanca TEXT NOT NULL,
+                peso REAL NOT NULL
+            )
+            """)
+        conn.commit()
+
+
+def inserir_pesagem(tenant_id: str, id_balanca: str, peso: float):
+    with conectar() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "INSERT INTO pesagens (tenant_id, id_balanca, peso) VALUES (?, ?, ?)",
+            (tenant_id, id_balanca, peso),
+        )
+        conn.commit()
+        return cursor.lastrowid
+
+
 def buscar_pesagens_por_tenant(tenant_id: str):
     with conectar() as conn:
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT * FROM pesagens WHERE tenant_id = ?",
+            "SELECT id, id_balanca, peso FROM pesagens WHERE tenant_id = ?",
             (tenant_id,),
         )
         return cursor.fetchall()
