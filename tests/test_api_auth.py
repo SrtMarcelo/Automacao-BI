@@ -9,6 +9,7 @@ from jose import jwt
 
 SENHA = "Teste-Segura-9"
 CHAVE_TESTE = "chave-de-teste-somente-para-ci"  # pragma: allowlist secret
+SENHA_ERRADA = "errada-123"  # pragma: allowlist secret
 
 
 @pytest.fixture(autouse=True)
@@ -42,7 +43,7 @@ def test_login_valido_retorna_token(client):
 def test_senha_errada_retorna_401(client):
     auth.criar_usuario("maria", SENHA, "empresa_a")
     resposta = client.post(
-        "/token", data={"username": "maria", "password": "errada-123"}
+        "/token", data={"username": "maria", "password": SENHA_ERRADA}
     )
     assert resposta.status_code == 401
 

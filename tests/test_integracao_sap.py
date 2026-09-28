@@ -11,7 +11,7 @@ def notest_enviar_pesagem_sucesso_mock_http():
     sap_test_url = "https://api.sap.falsas/sap/opu/odata/v4/pesagem"
     os.environ["SAP_API_URL"] = sap_test_url
     os.environ["SAP_USER"] = "admin"
-    os.environ["SAP_PASSWORD"] = "secret"
+    os.environ["SAP_PASSWORD"] = "secret"  # pragma: allowlist secret
 
     payload_envio = {
         "chave_acesso": "35260912345678000195550010000000011234567890",
