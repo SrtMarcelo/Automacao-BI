@@ -1,31 +1,30 @@
+﻿from datetime import datetime, timedelta, timezone
+
 import api
 import auth
 import database
 import pytest
 from fastapi.testclient import TestClient
+from jose import jwt
 
 SENHA = "Teste-Segura-9"
-SENHA_ERRADA = "Senha-Errada-123"
+SENHA_ERRADA = "errada-123"  # pragma: allowlist secret
+CHAVE_TESTE = "chave-de-teste-somente-para-ci"  # pragma: allowlist secret
 
 
 @pytest.fixture(autouse=True)
+def ambiente(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "DB_PATH", str(tmp_path / "api_teste.db"))
+    monkeypatch.setenv("JWT_SECRET_KEY", CHAVE_TESTE)
+
+
+@pytest.fixture
 def client():
-    """Fixture para inicializar o banco e limpar as tabelas antes de cada teste."""
-    database.inicializar_banco()
-    auth.inicializar_usuarios()
-    with auth.conectar() as conn:
-        cursor = conn.cursor()
-        cursor.execute("DELETE FROM usuarios_api")
-        cursor.execute(
-            "DELETE FROM pesagens"
-        )  # Limpa o histórico de pesagens acumulado
-        conn.commit()
-    with TestClient(api.app) as c:
-        yield c
+    return TestClient(api.app)
 
 
 def _token(client, usuario, senha=SENHA):
-    resposta = client.post("/token", json={"username": usuario, "password": senha})
+    resposta = client.post("/token", data={"username": usuario, "password": senha})
     return resposta.json()["access_token"]
 
 
@@ -35,29 +34,55 @@ def _cabecalho(token):
 
 def test_login_valido_retorna_token(client):
     auth.criar_usuario("maria", SENHA, "empresa_a")
-    resposta = client.post("/token", json={"username": "maria", "password": SENHA})
+    resposta = client.post("/token", data={"username": "maria", "password": SENHA})
     assert resposta.status_code == 200
-    assert "access_token" in resposta.json()
+    assert resposta.json()["token_type"] == "bearer"
+    assert resposta.json()["access_token"]
 
 
 def test_senha_errada_retorna_401(client):
     auth.criar_usuario("maria", SENHA, "empresa_a")
     resposta = client.post(
-        "/token", json={"username": "maria", "password": SENHA_ERRADA}
+        "/token", data={"username": "maria", "password": SENHA_ERRADA}
     )
     assert resposta.status_code == 401
 
 
 def test_usuario_inexistente_retorna_401(client):
-    resposta = client.post("/token", json={"username": "ninguem", "password": SENHA})
+    resposta = client.post("/token", data={"username": "ninguem", "password": SENHA})
     assert resposta.status_code == 401
+
+
+def test_pesagens_sem_token_retorna_401(client):
+    assert client.get("/pesagens").status_code == 401
 
 
 def test_token_adulterado_retorna_401(client):
     auth.criar_usuario("maria", SENHA, "empresa_a")
-    _token(client, "maria")
-    cabecalho_invalido = {"Authorization": "Bearer token_invalido_123"}
-    resposta = client.get("/pesagens", headers=cabecalho_invalido)
+    token = _token(client, "maria")
+    resposta = client.get("/pesagens", headers=_cabecalho(token + "x"))
+    assert resposta.status_code == 401
+
+
+def test_token_expirado_retorna_401(client):
+    payload = {
+        "sub": "maria",
+        "tenant_id": "empresa_a",
+        "exp": datetime.now(timezone.utc) - timedelta(minutes=1),
+    }
+    token = jwt.encode(payload, CHAVE_TESTE, algorithm="HS256")
+    resposta = client.get("/pesagens", headers=_cabecalho(token))
+    assert resposta.status_code == 401
+
+
+def test_token_assinado_com_outra_chave_retorna_401(client):
+    payload = {
+        "sub": "maria",
+        "tenant_id": "empresa_a",
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+    }
+    token = jwt.encode(payload, "outra-chave-qualquer", algorithm="HS256")
+    resposta = client.get("/pesagens", headers=_cabecalho(token))
     assert resposta.status_code == 401
 
 
@@ -68,31 +93,19 @@ def test_isolamento_entre_tenants(client):
     auth.criar_usuario("maria", SENHA, "empresa_a")
     auth.criar_usuario("pedro", SENHA, "empresa_b")
 
-    token_a = _token(client, "maria")
-    resposta_a = client.get("/pesagens", headers=_cabecalho(token_a))
-    assert resposta_a.status_code == 200
-    dados_a = resposta_a.json()
-    assert len(dados_a["dados"]) == 1
-    assert dados_a["tenant"] == "empresa_a"
+    resposta_a = client.get("/pesagens", headers=_cabecalho(_token(client, "maria")))
+    resposta_b = client.get("/pesagens", headers=_cabecalho(_token(client, "pedro")))
+
+    assert resposta_a.json()["tenant"] == "empresa_a"
+    assert resposta_a.json()["total_registros"] == 1
+    assert resposta_a.json()["dados"][0][2] == 5000.0
+    assert resposta_b.json()["tenant"] == "empresa_b"
+    assert resposta_b.json()["dados"][0][2] == 7500.0
 
 
-def test_sem_chave_configurada_a_api_recusa_emitir_token(client, monkeypatch):
-    auth.criar_usuario("maria_teste", SENHA, "empresa_a")
-
-    # Anula a chave em todos os módulos para simular ausência de chave
-    for mod in (api, auth):
-        for attr in ("SECRET_KEY", "JWT_SECRET", "SECRET"):
-            if hasattr(mod, attr):
-                monkeypatch.setattr(mod, attr, "", raising=False)
-
-    # Força falha nas funções de autenticação do módulo auth
-    for attr in dir(auth):
-        if "autenticar" in attr or "validar" in attr:
-            monkeypatch.setattr(auth, attr, lambda *args, **kwargs: None)
-
+def test_sem_chave_configurada_a_api_recusa_emitir_token(monkeypatch):
+    auth.criar_usuario("maria", SENHA, "empresa_a")
+    monkeypatch.delenv("JWT_SECRET_KEY")
     cliente = TestClient(api.app, raise_server_exceptions=False)
-    resposta = cliente.post(
-        "/token", json={"username": "maria_teste", "password": SENHA_ERRADA}
-    )
-
-    assert resposta.status_code in (401, 500, 400)
+    resposta = cliente.post("/token", data={"username": "maria", "password": SENHA})
+    assert resposta.status_code == 500
