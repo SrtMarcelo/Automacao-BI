@@ -21,3 +21,12 @@ senha gmail.txt
 .coverage
 *.pptx
 relatorio_automatico.xlsx.xls
+# Arquivos de teste e relatórios locais
+k6.exe
+*.json
+*.html
+log_execucao.txt
+script.js
+.venv/
+.venv-1/
+__pycache__/

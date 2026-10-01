@@ -26,3 +26,10 @@ quote-style = "double"
 indent-style = "space"
 skip-magic-trailing-comma = false
 line-ending = "auto"
+
+[tool.coverage.run]
+omit = [
+    "locustfile.py",
+    "criar_usuario_api.py",
+    "tests/*",
+]

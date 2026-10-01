@@ -67,6 +67,8 @@ def verificar_credenciais(usuario, senha):
         return None
 
     inicializar_usuarios()
+
+    # Executa a query e o fetch dentro do mesmo bloco gerenciado
     with conectar() as conn:
         cursor = conn.cursor()
         cursor.execute(
@@ -75,6 +77,7 @@ def verificar_credenciais(usuario, senha):
             (usuario,),
         )
         row = cursor.fetchone()
+        cursor.close()
 
     if not row:
         bcrypt.checkpw(

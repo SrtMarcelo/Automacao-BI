@@ -1,14 +1,22 @@
 import sqlite3
+from contextlib import contextmanager
 
 DB_PATH = "industrial_saas.db"
 
 
+@contextmanager
 def conectar():
-    # Ativa o modo WAL e o timeout para suportar os 100 usuários simultâneos no Locust
     conn = sqlite3.connect(DB_PATH, timeout=30.0)
     conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute("PRAGMA busy_timeout = 5000;")
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def inicializar_banco():
@@ -31,7 +39,6 @@ def inicializar_banco():
                 perfil TEXT NOT NULL
             )
             """)
-        conn.commit()
 
 
 def inserir_pesagem(tenant_id: str, id_balanca: str, peso: float):
@@ -41,7 +48,6 @@ def inserir_pesagem(tenant_id: str, id_balanca: str, peso: float):
             "INSERT INTO pesagens (tenant_id, id_balanca, peso) VALUES (?, ?, ?)",
             (tenant_id, id_balanca, peso),
         )
-        conn.commit()
         return cursor.lastrowid
 
 
