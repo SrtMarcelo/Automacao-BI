@@ -2,7 +2,7 @@
 
 Pipeline de dados e API corporativa para ambiente industrial (simulação SAP), projetado com foco em alta performance, resiliência e engenharia de software de nível de produção.
 
-## 🚀 Destaques e Métricas de Performance
+##  Destaques e Métricas de Performance
 * **Teste de Carga Real (Grafana K6)**: Validação de resiliência sob stress com **500 usuários virtuais simultâneos**, processando mais de **40 mil requisições com 0% de falha** (taxa de sucesso de 100%).
 * **Cobertura de Testes de 85%**: Garantia de qualidade rigorosa validada por suíte automatizada com `pytest` e `pytest-cov`.
 * **CI/CD Robusto**: Pipeline automatizado no GitHub Actions executando linting rigoroso (`Ruff`, `Black`), varredura de segurança (`detect-secrets`) e build contínuo.
