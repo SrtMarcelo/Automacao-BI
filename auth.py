@@ -98,3 +98,17 @@ def verificar_credenciais(usuario, senha):
         return None
 
     return {"usuario": usr, "tenant_id": tenant_id, "perfil": perfil}
+
+
+def listar_usuarios(tenant_id):
+    """Lista usuário e perfil de todos os usuários de um tenant. Nunca expõe o hash da senha."""
+    inicializar_usuarios()
+    with conectar() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT usuario, perfil FROM usuarios_api WHERE tenant_id = ?",
+            (tenant_id,),
+        )
+        rows = cursor.fetchall()
+        cursor.close()
+    return [{"usuario": usr, "perfil": perfil} for usr, perfil in rows]

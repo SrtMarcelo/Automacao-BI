@@ -10,7 +10,7 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
-from auth import verificar_credenciais
+from auth import listar_usuarios, verificar_credenciais
 from database import conectar, inicializar_banco
 
 load_dotenv()
@@ -71,6 +71,20 @@ def usuario_atual(token: str = Depends(oauth2_scheme)) -> dict:
     }
 
 
+def requer_perfil(*perfis_permitidos):
+    """Dependency que restringe uma rota a perfis específicos."""
+
+    def validador(usuario: dict = Depends(usuario_atual)) -> dict:
+        if usuario["perfil"] not in perfis_permitidos:
+            raise HTTPException(
+                status_code=403,
+                detail="Acesso negado: perfil insuficiente para esta operação.",
+            )
+        return usuario
+
+    return validador
+
+
 def consultar_dados_por_tenant(tenant_id: str):
     """Consulta restrita estritamente ao tenant informado."""
     inicializar_banco()
@@ -105,3 +119,9 @@ def listar_pesagens(usuario: dict = Depends(usuario_atual)):
     tenant_id = usuario["tenant_id"]
     dados = consultar_dados_por_tenant(tenant_id)
     return {"tenant": tenant_id, "total_registros": len(dados), "dados": dados}
+
+
+@app.get("/usuarios")
+def listar_usuarios_do_tenant(usuario: dict = Depends(requer_perfil("admin"))):
+    """Lista os usuários do tenant. Restrito a administradores."""
+    return {"usuarios": listar_usuarios(usuario["tenant_id"])}

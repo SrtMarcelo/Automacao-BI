@@ -110,3 +110,23 @@ def test_sem_chave_configurada_a_api_recusa_emitir_token(monkeypatch):
     cliente = TestClient(api.app, raise_server_exceptions=False)
     resposta = cliente.post("/token", data={"username": "maria", "password": SENHA})
     assert resposta.status_code == 500
+
+
+def test_admin_acessa_lista_de_usuarios(client):
+    auth.criar_usuario("chefe", SENHA, "empresa_a", perfil="admin")
+    resposta = client.get("/usuarios", headers=_cabecalho(_token(client, "chefe")))
+    assert resposta.status_code == 200
+    usuarios = resposta.json()["usuarios"]
+    assert any(u["usuario"] == "chefe" and u["perfil"] == "admin" for u in usuarios)
+
+
+def test_operador_nao_acessa_lista_de_usuarios(client):
+    auth.criar_usuario("joao", SENHA, "empresa_a", perfil="operador")
+    resposta = client.get("/usuarios", headers=_cabecalho(_token(client, "joao")))
+    assert resposta.status_code == 403
+
+
+def test_analista_nao_acessa_lista_de_usuarios(client):
+    auth.criar_usuario("ana", SENHA, "empresa_a", perfil="analista")
+    resposta = client.get("/usuarios", headers=_cabecalho(_token(client, "ana")))
+    assert resposta.status_code == 403
