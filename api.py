@@ -1,17 +1,25 @@
 import logging
 import os
+import time
 from datetime import UTC, datetime, timedelta
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    CollectorRegistry,
+    generate_latest,
+    multiprocess,
+)
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
 from auth import listar_usuarios, verificar_credenciais
 from database import conectar, inicializar_banco
+from observabilidade_prometheus import HTTP_LATENCY, HTTP_REQUESTS
 
 load_dotenv()
 
@@ -25,6 +33,26 @@ limiter = Limiter(
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+
+@app.middleware("http")
+async def medir_requisicoes(request: Request, call_next):
+    """Conta requisições e mede latência por rota, incluindo 401, 403 e 429."""
+    inicio = time.perf_counter()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        return response
+    finally:
+        rota = request.scope.get("route")
+        caminho = rota.path if rota else "nao_mapeada"
+        if caminho != "/metrics":
+            HTTP_REQUESTS.labels(request.method, caminho, str(status)).inc()
+            HTTP_LATENCY.labels(request.method, caminho).observe(
+                time.perf_counter() - inicio
+            )
+
 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
@@ -128,3 +156,15 @@ def listar_pesagens(usuario: dict = Depends(usuario_atual)):
 def listar_usuarios_do_tenant(usuario: dict = Depends(requer_perfil("admin"))):
     """Lista os usuários do tenant. Restrito a administradores."""
     return {"usuarios": listar_usuarios(usuario["tenant_id"])}
+
+
+@app.get("/metrics", include_in_schema=False)
+def metricas():
+    """Expõe as métricas no formato Prometheus (agregadas entre os workers)."""
+    if os.getenv("PROMETHEUS_MULTIPROC_DIR"):
+        registry = CollectorRegistry()
+        multiprocess.MultiProcessCollector(registry)
+        dados = generate_latest(registry)
+    else:
+        dados = generate_latest()
+    return Response(dados, media_type=CONTENT_TYPE_LATEST)
