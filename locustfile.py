@@ -18,10 +18,10 @@ class IndustrialUser(HttpUser):
     def on_start(self):
         self.headers = {}
         try:
-            # Autenticação no FastAPI (/token) para obter o token JWT
+            # /token usa OAuth2PasswordRequestForm: espera formulário, não JSON
             with self.client.post(
                 "/token",
-                json={"username": LOCUST_USER, "password": LOCUST_PASSWORD},
+                data={"username": LOCUST_USER, "password": LOCUST_PASSWORD},
                 catch_response=True,
             ) as resposta:
                 if resposta.status_code == 200:
