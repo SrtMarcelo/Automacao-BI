@@ -1,7 +1,11 @@
+import os
 import sqlite3
 from contextlib import contextmanager
 
-DB_PATH = "industrial_saas.db"
+DB_PATH = os.getenv("DB_PATH", "industrial_saas.db")
+import os
+
+DB_PATH = os.getenv("DB_PATH", "industrial_saas.db")
 
 
 @contextmanager

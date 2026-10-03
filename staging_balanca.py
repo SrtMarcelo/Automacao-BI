@@ -1,10 +1,11 @@
+import os
 import sqlite3
 from typing import Any
 
 
 class StagingBalancaRepo:
-    def __init__(self, db_path: str = "staging_balanca.db"):
-        self.db_path = db_path
+    def __init__(self, db_path: str | None = None):
+        self.db_path = db_path or os.getenv("STAGING_DB_PATH", "staging_balanca.db")
         self._conn = sqlite3.connect(self.db_path)
         self._criar_tabela()
 

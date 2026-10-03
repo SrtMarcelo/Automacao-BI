@@ -1,12 +1,36 @@
+﻿# Segredos e ambiente local
+.env
+.env.*
+!.env.example
+.secrets.baseline
+senha gmail.txt
+
+# Virtualenvs e caches
 .venv
+.venv-1
 venv
 __pycache__
 *.pyc
 *.pyo
 *.pyd
-.git
-.gitignore
 .pytest_cache
+.ruff_cache
 .coverage
+
+# Git e CI
+.git
+.github
+.gitignore
+
+# Dados e artefatos locais
 *.db
 *.sqlite3
+*.xlsx
+*.xls
+*.pptx
+*.log
+logs
+k6.exe
+log_execucao.txt
+metricas*.json
+resumo.json
