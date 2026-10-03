@@ -3,9 +3,12 @@ import os
 from datetime import UTC, datetime, timedelta
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
 from auth import verificar_credenciais
 from database import conectar, inicializar_banco
@@ -15,6 +18,10 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Industrial SaaS API", version="1.1")
+
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
@@ -75,8 +82,9 @@ def consultar_dados_por_tenant(tenant_id: str):
 
 
 @app.post("/token")
-def login(form: OAuth2PasswordRequestForm = Depends()):
-    """Troca usuário e senha por um token de acesso."""
+@limiter.limit("5/minute")
+def login(request: Request, form: OAuth2PasswordRequestForm = Depends()):
+    """Troca usuário e senha por um token de acesso. Limitado a 5 tentativas/minuto por IP."""
     usuario = verificar_credenciais(form.username, form.password)
     if usuario is None:
         logger.warning("Falha de login para o usuário %r", form.username[:64])
