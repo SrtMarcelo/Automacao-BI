@@ -1,6 +1,5 @@
-from fastapi.testclient import TestClient
-
 import api
+from fastapi.testclient import TestClient
 
 
 def test_metricas_registram_rotas_da_api():
