@@ -12,4 +12,27 @@ Pipeline de dados e API corporativa para ambiente industrial (simulação SAP), 
 `Python` | `Flask` | `FastAPI` | `Celery` | `Pandas` | `SQLAlchemy` | `Grafana K6` | `GitHub Actions` | `Prometheus`
 
 ---
+## Arquitetura
+
+```mermaid
+flowchart LR
+    cliente([Cliente / Locust]) -->|"POST /token<br/>GET /pesagens, /usuarios"| api
+
+    subgraph compose [Docker Compose]
+        api["api<br/>FastAPI + uvicorn (4 workers)"]
+        worker["worker<br/>Celery"]
+        redis[("redis<br/>broker, resultados<br/>e rate limit")]
+        prom["prometheus<br/>:9090"]
+        db[("SQLite<br/>volume app_data")]
+    end
+
+    api -->|"contador do rate limit (db 1)"| redis
+    api -->|"leitura e escrita"| db
+    api -.->|"enfileira tarefas"| redis
+    redis -->|"consome tarefas (db 0)"| worker
+    worker -->|"grava"| db
+    worker -->|"POST OData"| sap[("SAP S/4HANA<br/>hoje simulado")]
+    worker -->|"SMTP"| email([E-mail])
+    prom -->|"scrape /metrics a cada 15s"| api
+```
 Desenvolvido por Marcelo Ferreira De Jesus.
