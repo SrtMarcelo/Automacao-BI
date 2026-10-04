@@ -19,9 +19,11 @@ from slowapi.util import get_remote_address
 
 from auth import listar_usuarios, verificar_credenciais
 from database import conectar, inicializar_banco
+from logging_config import configurar_logging
 from observabilidade_prometheus import HTTP_LATENCY, HTTP_REQUESTS
 
 load_dotenv()
+configurar_logging()
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +59,7 @@ async def medir_requisicoes(request: Request, call_next):
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/token")
 
 
 def _chave_secreta() -> str:
