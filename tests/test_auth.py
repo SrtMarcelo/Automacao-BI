@@ -1,13 +1,7 @@
 import auth
-import database
 import pytest
 
 SENHA_TESTE = "Teste-Segura-9"
-
-
-@pytest.fixture(autouse=True)
-def banco_temporario(tmp_path, monkeypatch):
-    monkeypatch.setattr(database, "DB_PATH", str(tmp_path / "auth_teste.db"))
 
 
 def test_credenciais_validas_retornam_dados_do_usuario():

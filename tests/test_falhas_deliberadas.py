@@ -5,6 +5,7 @@ import api
 import database
 import disparo_automatico
 import pandas as pd
+import psycopg2.errors
 import pytest
 import requests
 import responses
@@ -67,11 +68,8 @@ def test_sap_timeout_e_queda_de_conexao_sao_repetiveis(sap_real):
         requests.exceptions.ConnectTimeout("timeout"),
         requests.exceptions.ConnectionError("rede caiu"),
     ):
-        (
-            responses.replace(responses.POST, SAP_URL, body=erro)
-            if len(responses.registered())
-            else responses.add(responses.POST, SAP_URL, body=erro)
-        )
+        responses.reset()
+        responses.add(responses.POST, SAP_URL, body=erro)
 
         with pytest.raises(type(erro)):
             disparo_automatico.enviar_pesagem_sap_async(PESAGEM)
@@ -87,35 +85,34 @@ def test_politica_de_retry_configurada():
 # ------------------------------------------------- banco caindo no meio da transação
 
 
-@pytest.fixture
-def banco_temp(tmp_path, monkeypatch):
-    monkeypatch.setattr(database, "DB_PATH", str(tmp_path / "falha.db"))
-    database.inicializar_banco()
-
-
-def test_queda_no_meio_da_transacao_faz_rollback(banco_temp):
+def test_queda_no_meio_da_transacao_faz_rollback():
     with pytest.raises(RuntimeError):
         with database.conectar() as conn:
-            conn.execute(
-                "INSERT INTO pesagens (tenant_id, id_balanca, peso) VALUES (?, ?, ?)",
-                ("t1", "B01", 100.0),
-            )
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO pesagens (tenant_id, id_balanca, peso) "
+                    "VALUES (%s, %s, %s)",
+                    ("t1", "B01", 100.0),
+                )
             raise RuntimeError("queda simulada do banco")
 
     assert database.buscar_pesagens_por_tenant("t1") == []
 
 
-def test_segunda_gravacao_invalida_desfaz_a_primeira(banco_temp):
-    with pytest.raises(sqlite3.IntegrityError):
+def test_segunda_gravacao_invalida_desfaz_a_primeira():
+    with pytest.raises(psycopg2.errors.NotNullViolation):
         with database.conectar() as conn:
-            conn.execute(
-                "INSERT INTO pesagens (tenant_id, id_balanca, peso) VALUES (?, ?, ?)",
-                ("t1", "B01", 100.0),
-            )
-            conn.execute(
-                "INSERT INTO pesagens (tenant_id, id_balanca, peso) VALUES (?, ?, ?)",
-                ("t1", "B02", None),  # peso NOT NULL
-            )
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO pesagens (tenant_id, id_balanca, peso) "
+                    "VALUES (%s, %s, %s)",
+                    ("t1", "B01", 100.0),
+                )
+                cur.execute(
+                    "INSERT INTO pesagens (tenant_id, id_balanca, peso) "
+                    "VALUES (%s, %s, %s)",
+                    ("t1", "B02", None),  # peso NOT NULL
+                )
 
     assert database.buscar_pesagens_por_tenant("t1") == []
 

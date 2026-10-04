@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import logging
 from typing import Any
@@ -7,10 +7,12 @@ from flask import Flask, Response, jsonify
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 
-logging.basicConfig(level=logging.INFO)
+from logging_config import configurar_logging
+
+configurar_logging()
 logger = logging.getLogger(__name__)
 
-# Instancia o Limiter de forma global/extensão sem injetar o app diretamente aqui
+# Instancia o Limiter de forma global/extensÃ£o sem injetar o app diretamente aqui
 limiter = Limiter(
     key_func=get_remote_address,
     default_limits=["100 per day", "20 per hour"],
@@ -19,7 +21,7 @@ limiter = Limiter(
 
 
 def create_app(test_config: dict[str, Any] | None = None) -> Flask:
-    """Fábrica de aplicação para o Flask."""
+    """FÃ¡brica de aplicaÃ§Ã£o para o Flask."""
     app = Flask(__name__)
 
     app.config.from_mapping(
@@ -30,10 +32,10 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     if test_config:
         app.config.update(test_config)
 
-    # Inicializa o limiter com a aplicação usando o padrão correto de extensão
+    # Inicializa o limiter com a aplicaÃ§Ã£o usando o padrÃ£o correto de extensÃ£o
     limiter.init_app(app)
 
-    # Atualiza o estado de ativação com base na configuração atual do app
+    # Atualiza o estado de ativaÃ§Ã£o com base na configuraÃ§Ã£o atual do app
     limiter.enabled = app.config.get("RATELIMIT_ENABLED", True)
 
     @app.route("/")
@@ -57,7 +59,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     @limiter.limit("2 per minute")
     def gerar_slides_turno() -> tuple[Response, int]:
         try:
-            logger.info("Iniciando geração de slides por rota HTTP.")
+            logger.info("Iniciando geraÃ§Ã£o de slides por rota HTTP.")
             return jsonify({"message": "Slides gerados com sucesso"}), 200
         except Exception as e:  # noqa: BLE001
             logger.error(f"Erro ao gerar slides: {e}")

@@ -13,8 +13,7 @@ CHAVE_TESTE = "chave-de-teste-somente-para-ci"  # pragma: allowlist secret
 
 
 @pytest.fixture(autouse=True)
-def ambiente(tmp_path, monkeypatch):
-    monkeypatch.setattr(database, "DB_PATH", str(tmp_path / "api_teste.db"))
+def ambiente(monkeypatch):
     monkeypatch.setenv("JWT_SECRET_KEY", CHAVE_TESTE)
     api.limiter.reset()
 
