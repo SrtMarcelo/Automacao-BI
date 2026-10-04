@@ -16,8 +16,7 @@ e infraestrutura containerizada.
 - **Infraestrutura containerizada**: Docker Compose orquestrando API, worker Celery, PostgreSQL, 
   Redis e Prometheus, com healthchecks reais.
 - **Observabilidade**: logs estruturados em JSON e métricas via Prometheus.
-- **Limitações documentadas**: veja [LIMITACOES.md](./LIMITACOES.md) para o que ainda falta 
-  rumo a um cenário de produção real.
+- **Limitações documentadas**: veja [LIMITACOES.md](./LIMITACOES.md) para um cenário de produção real.
 
 ## 🛠️ Pilha Tecnológica
 
