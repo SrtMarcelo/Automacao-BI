@@ -4,6 +4,7 @@ x-app-env: &app-env
   DB_PATH: /app/data/industrial_saas.db
   STAGING_DB_PATH: /app/data/staging_balanca.db
   DATABASE_URL: sqlite:////app/data/bi_staging.db
+  APP_DB_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
 
 services:
   api:
@@ -26,6 +27,8 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
     logging:
       driver: "json-file"
       options:
@@ -47,6 +50,8 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
 
   redis:
     image: redis:7-alpine
@@ -62,6 +67,8 @@ services:
     image: postgres:16-alpine
     container_name: postgres_db
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}

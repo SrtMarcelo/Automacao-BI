@@ -18,7 +18,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
 from auth import listar_usuarios, verificar_credenciais
-from database import conectar, inicializar_banco
+from database import buscar_pesagens_por_tenant, inicializar_banco
 from logging_config import configurar_logging
 from observabilidade_prometheus import HTTP_LATENCY, HTTP_REQUESTS
 
@@ -121,11 +121,7 @@ def requer_perfil(*perfis_permitidos):
 def consultar_dados_por_tenant(tenant_id: str):
     """Consulta restrita estritamente ao tenant informado."""
     inicializar_banco()
-    with conectar() as conn:
-        return conn.execute(
-            "SELECT id, id_balanca, peso FROM pesagens WHERE tenant_id = ?",
-            (tenant_id,),
-        ).fetchall()
+    return buscar_pesagens_por_tenant(tenant_id)
 
 
 @app.post("/token")

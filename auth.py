@@ -1,31 +1,15 @@
 """Autenticação de usuários da API: login com senha vinculado a um tenant."""
 
-import sqlite3
-
 import bcrypt
+from psycopg2 import errors
 
-from database import conectar
+from database import conectar, inicializar_banco
 
 PERFIS_VALIDOS = {"operador", "analista", "admin"}
 TAMANHO_MIN_SENHA = 8
 TAMANHO_MAX_SENHA_BYTES = 72  # limite do bcrypt
 
 _HASH_DESCARTAVEL = bcrypt.hashpw(b"x" * 16, bcrypt.gensalt())
-
-
-def inicializar_usuarios():
-    with conectar() as conn:
-        cursor = conn.cursor()
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS usuarios_api (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                usuario TEXT NOT NULL UNIQUE,
-                tenant_id TEXT NOT NULL,
-                perfil TEXT NOT NULL,
-                senha_hash BLOB NOT NULL
-            )
-            """)
-        cursor.close()
 
 
 def _validar_senha(senha):
@@ -45,70 +29,66 @@ def criar_usuario(usuario, senha, tenant_id, perfil="operador"):
     _validar_senha(senha)
 
     senha_hash = bcrypt.hashpw(senha.encode("utf-8"), bcrypt.gensalt())
-    inicializar_usuarios()
+    inicializar_banco()
     try:
         with conectar() as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                "INSERT INTO usuarios_api (usuario, tenant_id, perfil, senha_hash) "
-                "VALUES (?, ?, ?, ?)",
-                (usuario, tenant_id, perfil, senha_hash),
-            )
-            cursor.close()
-    except sqlite3.IntegrityError as exc:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO usuarios_api (usuario, tenant_id, perfil, senha_hash) "
+                    "VALUES (%s, %s, %s, %s)",
+                    (usuario, tenant_id, perfil, senha_hash),
+                )
+    except errors.UniqueViolation as exc:
         raise ValueError("Usuário já cadastrado.") from exc
 
 
 def verificar_credenciais(usuario, senha):
     """Retorna os dados do usuário se as credenciais forem válidas, senão None."""
     usuario = (usuario or "").strip().lower()
-
     if not usuario or not senha:
         return None
 
-    inicializar_usuarios()
-
-    # Executa a query e o fetch dentro do mesmo bloco gerenciado
+    inicializar_banco()
     with conectar() as conn:
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT usuario, tenant_id, perfil, senha_hash "
-            "FROM usuarios_api WHERE usuario = ?",
-            (usuario,),
-        )
-        row = cursor.fetchone()
-        cursor.close()
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT usuario, tenant_id, perfil, senha_hash "
+                "FROM usuarios_api WHERE usuario = %s",
+                (usuario,),
+            )
+            row = cur.fetchone()
 
     if not row:
+        # Gasta o mesmo tempo do caso "senha errada" (evita enumerar usuários)
         bcrypt.checkpw(
-            (senha or "").encode("utf-8")[:TAMANHO_MAX_SENHA_BYTES],
-            _HASH_DESCARTAVEL,
+            senha.encode("utf-8")[:TAMANHO_MAX_SENHA_BYTES], _HASH_DESCARTAVEL
         )
         return None
 
     usr, tenant_id, perfil, senha_hash = row
+    if isinstance(senha_hash, memoryview):  # psycopg2 devolve BYTEA assim
+        senha_hash = bytes(senha_hash)
+
     try:
         senha_ok = bcrypt.checkpw(
-            (senha or "").encode("utf-8")[:TAMANHO_MAX_SENHA_BYTES], senha_hash
+            senha.encode("utf-8")[:TAMANHO_MAX_SENHA_BYTES], senha_hash
         )
     except (ValueError, TypeError):
         senha_ok = False
 
     if not senha_ok:
         return None
-
     return {"usuario": usr, "tenant_id": tenant_id, "perfil": perfil}
 
 
 def listar_usuarios(tenant_id):
-    """Lista usuário e perfil de todos os usuários de um tenant. Nunca expõe o hash da senha."""
-    inicializar_usuarios()
+    """Lista usuário e perfil de um tenant. Nunca expõe o hash da senha."""
+    inicializar_banco()
     with conectar() as conn:
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT usuario, perfil FROM usuarios_api WHERE tenant_id = ?",
-            (tenant_id,),
-        )
-        rows = cursor.fetchall()
-        cursor.close()
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT usuario, perfil FROM usuarios_api WHERE tenant_id = %s",
+                (tenant_id,),
+            )
+            rows = cur.fetchall()
     return [{"usuario": usr, "perfil": perfil} for usr, perfil in rows]

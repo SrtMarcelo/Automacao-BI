@@ -1,15 +1,54 @@
 import os
-import sqlite3
+import threading
 from contextlib import contextmanager
 
-DB_PATH = os.getenv("DB_PATH", "industrial_saas.db")
+from psycopg2 import pool
+
+_lock = threading.Lock()
+_pool = None
+_pool_pid = None
+_schema_ok = False
+
+_DDL = (
+    """
+    CREATE TABLE IF NOT EXISTS pesagens (
+        id SERIAL PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        id_balanca TEXT NOT NULL,
+        peso DOUBLE PRECISION NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS usuarios_api (
+        id SERIAL PRIMARY KEY,
+        usuario TEXT NOT NULL UNIQUE,
+        tenant_id TEXT NOT NULL,
+        perfil TEXT NOT NULL,
+        senha_hash BYTEA NOT NULL
+    )
+    """,
+)
+
+
+def _get_pool():
+    """Um pool por processo (cada worker do uvicorn cria o seu)."""
+    global _pool, _pool_pid
+    pid = os.getpid()
+    with _lock:
+        if _pool is None or _pool_pid != pid:
+            url = os.getenv("APP_DB_URL")
+            if not url:
+                raise RuntimeError("APP_DB_URL não configurada no ambiente.")
+            maximo = int(os.getenv("DB_POOL_MAX", "10"))
+            _pool = pool.ThreadedConnectionPool(1, maximo, url)
+            _pool_pid = pid
+        return _pool
 
 
 @contextmanager
 def conectar():
-    conn = sqlite3.connect(DB_PATH, timeout=30.0)
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA busy_timeout = 5000;")
+    p = _get_pool()
+    conn = p.getconn()
     try:
         yield conn
         conn.commit()
@@ -17,46 +56,49 @@ def conectar():
         conn.rollback()
         raise
     finally:
-        conn.close()
+        p.putconn(conn)
 
 
 def inicializar_banco():
+    """Cria as tabelas uma vez por processo; o advisory lock evita corrida entre workers."""
+    global _schema_ok
+    if _schema_ok:
+        return
     with conectar() as conn:
-        cursor = conn.cursor()
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS pesagens (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                tenant_id TEXT NOT NULL,
-                id_balanca TEXT NOT NULL,
-                peso REAL NOT NULL
-            )
-            """)
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS usuarios_api (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                usuario TEXT UNIQUE NOT NULL,
-                senha_hash TEXT NOT NULL,
-                tenant_id TEXT NOT NULL,
-                perfil TEXT NOT NULL
-            )
-            """)
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(727001)")
+            for ddl in _DDL:
+                cur.execute(ddl)
+    _schema_ok = True
 
 
-def inserir_pesagem(tenant_id: str, id_balanca: str, peso: float):
+def fechar_pool():
+    global _pool, _schema_ok
+    with _lock:
+        if _pool is not None:
+            _pool.closeall()
+        _pool = None
+        _schema_ok = False
+
+
+def inserir_pesagem(tenant_id: str, id_balanca, peso: float):
+    inicializar_banco()
     with conectar() as conn:
-        cursor = conn.cursor()
-        cursor.execute(
-            "INSERT INTO pesagens (tenant_id, id_balanca, peso) VALUES (?, ?, ?)",
-            (tenant_id, id_balanca, peso),
-        )
-        return cursor.lastrowid
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO pesagens (tenant_id, id_balanca, peso) "
+                "VALUES (%s, %s, %s) RETURNING id",
+                (tenant_id, str(id_balanca), peso),
+            )
+            return cur.fetchone()[0]
 
 
 def buscar_pesagens_por_tenant(tenant_id: str):
+    inicializar_banco()
     with conectar() as conn:
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT id, id_balanca, peso FROM pesagens WHERE tenant_id = ?",
-            (tenant_id,),
-        )
-        return cursor.fetchall()
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, id_balanca, peso FROM pesagens WHERE tenant_id = %s",
+                (tenant_id,),
+            )
+            return cur.fetchall()

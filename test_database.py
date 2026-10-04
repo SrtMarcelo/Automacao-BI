@@ -1,32 +1,16 @@
-import gc
-import os
-
-import pytest
-
-from database import buscar_pesagens_por_tenant, inicializar_banco, inserir_pesagem
-
-
-@pytest.fixture(autouse=True)
-def gerenciar_banco_teste():
-    db_file = "industrial_saas.db"
-    gc.collect()
-    if os.path.exists(db_file):
-        try:
-            os.remove(db_file)
-        except PermissionError:
-            pass
-    yield
-    gc.collect()
-    if os.path.exists(db_file):
-        try:
-            os.remove(db_file)
-        except PermissionError:
-            pass
+from database import (
+    buscar_pesagens_por_tenant,
+    conectar,
+    inicializar_banco,
+    inserir_pesagem,
+)
 
 
 def test_inicializar_banco():
     inicializar_banco()
-    assert os.path.exists("industrial_saas.db")
+    with conectar() as conn, conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('public.pesagens')")
+        assert cur.fetchone()[0] == "pesagens"
 
 
 def test_inserir_e_buscar_pesagem():

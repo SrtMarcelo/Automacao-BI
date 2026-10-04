@@ -10,6 +10,21 @@ jobs:
   quality-and-test:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_password  # pragma: allowlist secret
+          POSTGRES_DB: ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_user -d ci_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
     steps:
       - name: Checkout do Código
         uses: actions/checkout@v4
@@ -37,6 +52,7 @@ jobs:
 
       - name: Executar Testes Automatizados e Verificar Cobertura
         env:
+          TEST_DB_URL: postgresql://ci_user:ci_password@localhost:5432/ci_test  # pragma: allowlist secret
           EMAIL_USER: ${{ secrets.EMAIL_USER }}
           EMAIL_DESTINATARIO: ${{ secrets.EMAIL_DESTINATARIO }}
           EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
