@@ -9,6 +9,9 @@ from datetime import UTC, datetime
 # Atributos padrão do LogRecord: tudo que não estiver aqui veio de `extra=`
 _PADRAO = set(vars(logging.makeLogRecord({}))) | {"message", "asctime"}
 
+# Campos que só atrapalham em log estruturado (o uvicorn manda a versão com cores ANSI)
+_IGNORADOS = {"color_message"}
+
 
 class JsonFormatter(logging.Formatter):
     """Uma linha JSON por registro, pronta para Loki, ELK, CloudWatch etc."""
@@ -23,7 +26,11 @@ class JsonFormatter(logging.Formatter):
         if record.exc_info:
             dados["exception"] = self.formatException(record.exc_info)
         for chave, valor in vars(record).items():
-            if chave not in _PADRAO and not chave.startswith("_"):
+            if (
+                chave not in _PADRAO
+                and chave not in _IGNORADOS
+                and not chave.startswith("_")
+            ):
                 dados[chave] = valor
         return json.dumps(dados, ensure_ascii=False, default=str)
 
