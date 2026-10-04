@@ -14,6 +14,8 @@ Pipeline de dados e API corporativa para ambiente industrial (simulação SAP), 
 ---
 ## Arquitetura
 
+## Arquitetura
+
 ```mermaid
 flowchart LR
     cliente([Cliente / Locust]) -->|"POST /token<br/>GET /pesagens, /usuarios"| api
@@ -28,11 +30,11 @@ flowchart LR
 
     api -->|"contador do rate limit (db 1)"| redis
     api -->|"leitura e escrita"| db
-    api -.->|"enfileira tarefas"| redis
     redis -->|"consome tarefas (db 0)"| worker
     worker -->|"grava"| db
     worker -->|"POST OData"| sap[("SAP S/4HANA<br/>hoje simulado")]
     worker -->|"SMTP"| email([E-mail])
     prom -->|"scrape /metrics a cada 15s"| api
 ```
+
 Desenvolvido por Marcelo Ferreira De Jesus.
