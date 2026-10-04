@@ -27,7 +27,6 @@ e infraestrutura containerizada.
 ---
 ## Arquitetura
 
-## Arquitetura
 
 ```mermaid
 flowchart LR
