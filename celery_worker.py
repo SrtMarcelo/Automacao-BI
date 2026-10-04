@@ -3,6 +3,9 @@ from __future__ import annotations
 import os
 
 from celery import Celery
+from celery.signals import setup_logging
+
+from logging_config import configurar_logging
 
 # Importações seguras para evitar falhas de carregamento em testes isolados
 try:
@@ -19,6 +22,11 @@ except ImportError:
 
     def enviar_relatorio_direto(destinatario: str, dados: dict) -> bool:
         return True
+
+
+@setup_logging.connect
+def _configurar_logging_do_worker(**_kwargs):
+    configurar_logging()
 
 
 # Configuração do Broker
